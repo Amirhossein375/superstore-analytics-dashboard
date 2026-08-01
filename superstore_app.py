@@ -2,6 +2,7 @@ import streamlit as st
 import sqlite3
 import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
+import pickle
 
 
 DB_PATH = "sales.db"
@@ -111,19 +112,15 @@ def run_ml_forecasting() -> pd.DataFrame:
     df['DayOfWeek'] = df['Order_Date'].dt.day_of_week
     df = df.sort_values(by='Order_Date')
 
-    df['Sales_lag_1'] = df['Daily_Sales'].shift(1)
+    df['Sales_Lag_1'] = df['Daily_Sales'].shift(1)
     df =df.dropna()
 
-    train_df = df[df['Year']<2012]
     test_df = df[df['Year'] == 2012].copy()
-
-    features = ['Year', 'Month' , 'DayOfWeek' , 'Avg_Discount' , 'Sales_lag_1']
-    X_train = train_df[features]
-    Y_train = train_df['Daily_Sales']
+    features = ['Year', 'Month' , 'DayOfWeek' , 'Avg_Discount' , 'Sales_Lag_1']
     X_test = test_df[features]
 
-    model = RandomForestRegressor(n_estimators=100 , random_state= 42)
-    model.fit(X_train , Y_train)
+    with open("sales_model.pkl" , "rb") as file:
+        model = pickle.load(file)
 
     test_df['Predicted_Sales'] = model.predict(X_test)
     return test_df[['Order_Date' , 'Daily_Sales' , 'Predicted_Sales']]
