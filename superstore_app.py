@@ -1,6 +1,8 @@
 import streamlit as st
 import sqlite3
 import pandas as pd
+from sklearn.ensemble import RandomForestRegressor
+
 
 DB_PATH = "sales.db"
 
@@ -88,6 +90,45 @@ def load_cumulative_sales() -> pd.DataFrame:
     df['Cumulative_Sales'] = df['Daily_Sales'].cumsum()
     return df
 
+@st.cache_resource
+def run_ml_forecasting() -> pd.DataFrame:
+    """ Trains a Random Forest model on 2009-2011 data and predicts 2012 sales"""
+    conn = get_db_connection()
+    qeury = """
+    SELECT 
+        "Order Date" AS Order_Date,
+        SUM(Sales) AS Daily_Sales,
+        AVG(Discount) AS Avg_Discount
+    FROM superstore_sales
+    GROUP BY "Order Date";
+    """
+    df = pd.read_sql_query(qeury , conn)
+    conn.close()
+
+    df['Order_Date'] = pd.to_datetime(df['Order_Date'])
+    df['Year'] = df['Order_Date'].dt.year
+    df['Month'] = df['Order_Date'].dt.month
+    df['DayOfWeek'] = df['Order_Date'].dt.day_of_week
+    df = df.sort_values(by='Order_Date')
+
+    df['Sales_lag_1'] = df['Daily_Sales'].shift(1)
+    df =df.dropna()
+
+    train_df = df[df['Year']<2012]
+    test_df = df[df['Year'] == 2012].copy()
+
+    features = ['Year', 'Month' , 'DayOfWeek' , 'Avg_Discount' , 'Sales_lag_1']
+    X_train = train_df[features]
+    Y_train = train_df['Daily_Sales']
+    X_test = test_df[features]
+
+    model = RandomForestRegressor(n_estimators=100 , random_state= 42)
+    model.fit(X_train , Y_train)
+
+    test_df['Predicted_Sales'] = model.predict(X_test)
+    return test_df[['Order_Date' , 'Daily_Sales' , 'Predicted_Sales']]
+
+
 def main():
     st.title("🏬 Global Superstore Executive Dashboard")
     
@@ -123,6 +164,12 @@ def main():
     df_cumulative = load_cumulative_sales()
     st.line_chart(data=df_cumulative , x="Order_Date" , y= "Cumulative_Sales")
 
+    # Section 5: AI Sales Forecasting
+    st.divider()
+    st.subheader("AI Daily Sales Forecasting (Year 2012):")
+    st.write("Comparing Actual Sales against AI Predictions using Random Forest Regressor:")
+    df_forecast = run_ml_forecasting()
+    st.line_chart(data=df_forecast , x="Order_Date" , y=["Daily_Sales" , "Predicted_Sales"])
     
     if not df_sim_raw.empty:
         df_sim_result = simulate_shipping_surcharge(df_sim_raw, surcharge)
