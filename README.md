@@ -34,8 +34,8 @@ By analyzing a dataset of **8,399 transaction records** from a retail chain, sev
 
 ### 1. Clone the Repository & Setup Environment
 ```bash
-git clone <your-repository-url>
-cd superstore-analytics-dashboard
+git clone https://github.com/Amirhossein375/superstore-analytics-dashboard.git
+cd superstore-analytics-dashboard superstore-analytics-dashboard
 ```
 
 Create a virtual environment and install the required dependencies:
